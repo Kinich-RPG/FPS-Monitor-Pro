@@ -1,3 +1,4 @@
+
 name: Extract Android Source
 
 on:
@@ -36,8 +37,10 @@ jobs:
             exit 1
           fi
 
+          echo "Source folder: $SOURCE_DIR"
           cp -a "$SOURCE_DIR"/. .
           rm -rf extracted
+
           test -f app/build.gradle.kts
 
       - name: Commit extracted files
@@ -47,3 +50,4 @@ jobs:
           git add -A
           git diff --cached --quiet || git commit -m "Extract Android source project"
           git push
+          
