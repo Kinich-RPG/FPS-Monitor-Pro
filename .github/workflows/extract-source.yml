@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "WindowsCursorStudio-source.zip"
+      - "WindowsCursorStudio.zip"
       - ".github/workflows/extract-source.yml"
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
       - name: Extract ZIP
         run: |
           mkdir -p extracted
-          unzip -o WindowsCursorStudio-source.zip -d extracted
+          unzip -o WindowsCursorStudio.zip -d extracted
           cp -R extracted/WindowsCursorStudio/. .
           rm -rf extracted
 
