@@ -22,10 +22,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var service by remember { mutableStateOf(ShizukuManager.isRunning()) }
+            var running by remember { mutableStateOf(ShizukuManager.isRunning()) }
             var granted by remember { mutableStateOf(ShizukuManager.hasPermission()) }
+            var connected by remember { mutableStateOf(false) }
             var speed by remember { mutableFloatStateOf(0f) }
-            var status by remember { mutableStateOf("Checking Shizuku…") }
+            var status by remember { mutableStateOf("Check Shizuku, then connect.") }
 
             MaterialTheme(colorScheme = darkColorScheme(
                 primary = Blue, background = Navy, surface = Panel
@@ -37,46 +38,73 @@ class MainActivity : ComponentActivity() {
                     Text("Windows Cursor Studio", fontSize = 25.sp)
                     Text("Windows 11 White Theme", color = Color.LightGray)
                     Surface(color = Panel, shape = RoundedCornerShape(18.dp)) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("➤", fontSize = 82.sp, color = Color.White)
                             Text("White pointer preview", color = Color.LightGray)
                         }
                     }
-                    Text("Shizuku: ${if (service) "Running" else "Not running"}")
-                    Text("Permission: ${if (granted) "Granted" else "Not granted"}")
+                    Text("Shizuku: " + if (running) "Running" else "Not running")
+                    Text("Permission: " + if (granted) "Granted" else "Not granted")
+                    Text("User service: " + if (connected) "Connected" else "Not connected")
                     Button(onClick = {
-                        service = ShizukuManager.isRunning()
-                        if (service) ShizukuManager.requestPermission()
-                        status = if (service) "Permission request sent. Reopen/check this screen after granting."
-                            else "Start Shizuku first, then retry."
+                        running = ShizukuManager.isRunning()
+                        granted = ShizukuManager.hasPermission()
+                        when {
+                            !running -> status = "Start Shizuku first, then retry."
+                            !granted -> {
+                                ShizukuManager.requestPermission()
+                                status = "Grant Shizuku permission, then tap Connect again."
+                            }
+                            else -> {
+                                status = "Connecting to Shizuku…"
+                                ShizukuManager.bindUserService(this@MainActivity) { ok ->
+                                    runOnUiThread {
+                                        connected = ok
+                                        if (ok) {
+                                            try {
+                                                speed = PointerSettings.readSpeed().toFloat()
+                                                status = "Shizuku user service connected."
+                                            } catch (e: Exception) {
+                                                status = e.message ?: "Could not read pointer speed."
+                                            }
+                                        } else status = "Could not connect to Shizuku service."
+                                    }
+                                }
+                            }
+                        }
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text("Connect / Request Shizuku")
                     }
                     Text(status, color = Color.LightGray)
                     Text("Native pointer speed: ${speed.toInt()}")
-                    Slider(value = speed, onValueChange = { speed = it }, valueRange = -7f..7f, steps = 13)
+                    Slider(value = speed, onValueChange = { speed = it },
+                        valueRange = -7f..7f, steps = 13)
                     Button(onClick = {
                         try {
-                            service = ShizukuManager.isRunning()
-                            granted = ShizukuManager.hasPermission()
-                            check(granted) { "Grant Shizuku permission first." }
+                            check(connected) { "Connect to Shizuku first." }
                             PointerSettings.writeSpeed(speed.toInt())
                             status = "Pointer speed updated."
-                        } catch (e: Exception) { status = e.message ?: "Could not apply setting." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Apply pointer speed") }
+                        } catch (e: Exception) {
+                            status = e.message ?: "Could not apply setting."
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Apply pointer speed")
+                    }
                     OutlinedButton(onClick = {
                         try {
-                            check(ShizukuManager.hasPermission()) { "Grant Shizuku permission first." }
+                            check(connected) { "Connect to Shizuku first." }
                             PointerSettings.restoreDefaultSpeed()
                             speed = 0f
                             status = "Default pointer speed restored."
-                        } catch (e: Exception) { status = e.message ?: "Restore failed." }
-                    }, modifier = Modifier.fillMaxWidth()) { Text("Restore default speed") }
+                        } catch (e: Exception) {
+                            status = e.message ?: "Restore failed."
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Restore default speed")
+                    }
                     Text(
-                        "Note: this starter changes pointer speed only. It does not replace Android's native pointer artwork. ZUI framework support must be researched before enabling a system-wide white cursor.",
+                        "This version changes pointer speed only. It does not replace Android's native cursor image. System-wide white cursor support on Lenovo ZUI needs separate verification.",
                         color = Color(0xFFFBBF24), fontSize = 12.sp
                     )
                 }
