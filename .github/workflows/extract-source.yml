@@ -23,7 +23,7 @@ jobs:
         run: |
           mkdir -p extracted
           unzip -o WindowsCursorStudio.zip -d extracted
-          cp -R extracted/WindowsCursorStudio/. .
+          cp -R extracted/. .
           rm -rf extracted
 
       - name: Commit extracted files
