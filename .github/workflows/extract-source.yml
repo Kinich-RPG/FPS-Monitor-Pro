@@ -1,11 +1,10 @@
-
 name: Extract Android Source
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - "WindowsCursorStudio.zip"
+      - "FPS-Monitor-Pro.zip"
       - ".github/workflows/extract-source.yml"
 
 permissions:
@@ -19,23 +18,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract ZIP
+      - name: Validate source ZIP
+        run: |
+          test -f FPS-Monitor-Pro.zip
+          unzip -t FPS-Monitor-Pro.zip
+
+      - name: Extract Android source
         run: |
           mkdir -p extracted
-          unzip -o WindowsCursorStudio.zip -d extracted
+          unzip -o FPS-Monitor-Pro.zip -d extracted
 
           SOURCE_DIR="$(find extracted -type f -path '*/app/build.gradle.kts' -print -quit | sed 's|/app/build.gradle.kts$||')"
 
           if [ -z "$SOURCE_DIR" ]; then
-            echo "ERROR: Cannot find app/build.gradle.kts inside ZIP"
-            find extracted -maxdepth 4 -type f
+            echo "ERROR: Cannot find app/build.gradle.kts inside FPS-Monitor-Pro.zip"
+            find extracted -maxdepth 5 -type f
             exit 1
           fi
 
-          echo "Source folder: $SOURCE_DIR"
           cp -a "$SOURCE_DIR"/. .
           rm -rf extracted
-
           test -f app/build.gradle.kts
 
       - name: Commit extracted files
@@ -45,4 +47,3 @@ jobs:
           git add -A
           git diff --cached --quiet || git commit -m "Extract Android source project"
           git push
-          
