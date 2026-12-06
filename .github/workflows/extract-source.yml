@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "FPS-Monitor-Pro.zip"
+      - "FPSMonitorPro.zip"
       - ".github/workflows/extract-source.yml"
 
 permissions:
@@ -19,26 +19,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate source ZIP
+      - name: Validate ZIP
         run: |
-          test -f FPS-Monitor-Pro.zip
-          unzip -t FPS-Monitor-Pro.zip
+          if [ ! -f FPSMonitorPro.zip ]; then
+            echo "ERROR: FPSMonitorPro.zip not found!"
+            exit 1
+          fi
 
-      - name: Extract Android source
+          unzip -t FPSMonitorPro.zip
+
+      - name: Extract Android Source
         run: |
           mkdir -p extracted
-          unzip -o FPS-Monitor-Pro.zip -d extracted
+          unzip -o FPSMonitorPro.zip -d extracted
 
-          SOURCE_DIR="$(find extracted -type f -path '*/app/build.gradle.kts' -print -quit | sed 's|/app/build.gradle.kts$||')"
+          SOURCE_DIR="$(find extracted -type f \
+            -path '*/app/build.gradle.kts' \
+            -print -quit | sed 's|/app/build.gradle.kts$||')"
 
           if [ -z "$SOURCE_DIR" ]; then
-            echo "ERROR: Cannot find app/build.gradle.kts inside FPS-Monitor-Pro.zip"
+            echo "ERROR: Android source project not found!"
             find extracted -maxdepth 5 -type f
             exit 1
           fi
 
-          echo "Source folder: $SOURCE_DIR"
-          cp -a "$SOURCE_DIR"/. .
+          echo "Found source: $SOURCE_DIR"
+
+          rsync -a \
+            --exclude='.github/workflows/' \
+            "$SOURCE_DIR"/ ./
+
           rm -rf extracted
 
           test -f app/build.gradle.kts
@@ -47,7 +57,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
-          git diff --cached --quiet || git commit -m "Extract Android source project"
-          git push
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Extract FPS Monitor Pro Android source"
+            git push
+          fi
           
